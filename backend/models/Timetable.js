@@ -23,21 +23,44 @@ const scheduleItemSchema = new mongoose.Schema({
   subjectRef: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Subject',
-    required: true
+    required: false,
+    default: null
   },
   facultyRef: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Faculty',
-    required: true
+    required: false,
+    default: null
   },
   roomRef: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Room',
-    required: true
+    required: false,
+    default: null
   },
   note: {
     type: String,
     default: ''
+  },
+  // Conflict resolution fields
+  isAffected: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  conflictId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Conflict'
+  },
+  originalRoomId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Room'
+  },
+  affectedReason: String,
+  affectedAt: Date,
+  requiresManualAssignment: {
+    type: Boolean,
+    default: false
   }
 }, { _id: false });
 
@@ -46,6 +69,11 @@ const timetableSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Section',
     required: true
+  },
+  generatedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
   },
   version: {
     type: String,
@@ -59,10 +87,34 @@ const timetableSchema = new mongoose.Schema({
   isPublished: {
     type: Boolean,
     default: false
+  },
+  previousVersion: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Timetable',
+    default: null
+  },
+  revisionHistory: [{
+    version: String,
+    generatedAt: Date,
+    generatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    changes: String
+  }],
+  isDemo: {
+    type: Boolean,
+    default: false
   }
 }, {
   timestamps: true
 });
+
+// Indexes for conflict detection and performance
+timetableSchema.index({ 'schedule.roomRef': 1, 'schedule.day': 1, 'schedule.period': 1 });
+timetableSchema.index({ 'schedule.isAffected': 1, 'schedule.conflictId': 1 });
+timetableSchema.index({ 'schedule.requiresManualAssignment': 1 });
+timetableSchema.index({ sectionRef: 1, isPublished: 1 });
 
 module.exports = mongoose.model('Timetable', timetableSchema);
 
